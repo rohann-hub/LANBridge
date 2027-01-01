@@ -10,6 +10,16 @@
 
 For schema changes, edit the model, generate an Alembic revision and inspect its upgrade and downgrade operations. Test against a disposable database. Back up important data and verify restoration before deploying changes. Revision 0001's downgrade drops the entire organization table.
 
+## Account and organization operations
+
+1. Register an email and password. Use the verification code to create the account. Register again if a pending code expires.
+2. Sign in, keep both tokens private and use the access token to create a workspace. Refresh once per token and replace the saved pair together.
+3. Create a site. Invite a verified email as operator or viewer. The recipient signs in with that address and accepts the invitation. Revoke pending invitations by email.
+4. Change a member's role or remove them. To leave as owner, transfer ownership to another member first. The new owner may then remove the previous owner.
+5. Log out the current or all sessions. A password reset ends every session. Reauthenticate after a reset.
+
+[Run these steps in Swagger](ManualTesting.md). Revision 0002 adds account data. Downgrading to 0001 removes all Phase 2 tables, including credentials and site records. Restore a backup if those records are needed.
+
 ## Planned end-to-end workflow
 
 1. An owner verifies their account, creates an office site and pairs a Linux agent with a single-use code. The owner selects allowed devices and alert recipients.

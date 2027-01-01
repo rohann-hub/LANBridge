@@ -1,6 +1,15 @@
 # Feature inventory
 
-The current service supports operational checks and an organization table. Storing an organization is a first database milestone. Users cannot create or manage organizations through the API yet.
+The API supports verified accounts and multiple organizations. Follow the [manual guide](ManualTesting.md) to test the current backend. Device checks and the dashboard are upcoming.
+
+| Action | Owner | Operator | Viewer |
+| --- | --- | --- | --- |
+| Read organization and sites | Yes | Yes | Yes |
+| Rename organization or add a site | Yes | No | No |
+| Invite, list and manage members | Yes | No | No |
+| Transfer ownership to another member | Yes | No | No |
+
+Each signed-in account can create an organization. Accepting a matching invitation adds one membership. Operators and viewers currently share read permissions. Incident response and export permissions arrive with those features.
 
 ## Core features
 
@@ -8,7 +17,7 @@ The current service supports operational checks and an organization table. Stori
 | --- | --- | --- |
 | Health checks | Separate a running web process from a working database and schema | Implemented, Phase 1 |
 | Organization storage | Store a generated UUID, name and database timestamp | Implemented, Phase 1 |
-| Accounts and permissions | Registration, login, logout, reset, refresh, teams, sites and owner/operator/viewer access | Planned, 2 |
+| Accounts and permissions | Verification, login, logout, reset, refresh, invitations, teams, sites and ownership transfer | Implemented, 2 |
 | Agent lifecycle | Download, pair once, send heartbeats, revoke and reconnect | Planned, 3 |
 | Device inventory | Add, edit or archive approved devices and assign checks | Planned, 3 |
 | Connectivity | Every 30 seconds measure replies, delay and packet loss | Planned, 3 |

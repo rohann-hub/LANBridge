@@ -20,13 +20,27 @@ A separate clean runtime install passed dependency checks and served readiness w
 
 [PR #1](https://github.com/rohann-hub/LANBridge/pull/1) contains the implementation for manual review. No automatic merge is requested.
 
+## Phase 2 — Accounts and organizations
+
+**Status: complete.** The [Foundation run](https://github.com/rohann-hub/LANBridge/actions/runs/53177110182) passed Docker startup, migrations, API health checks, formatting and the PostgreSQL suite. [PR #2](https://github.com/rohann-hub/LANBridge/pull/2) is for manual review.
+
+| Milestone | Implementation and evidence |
+| --- | --- |
+| Identity | Argon2id hashes, email verification, signed access tokens and rotating refresh tokens. Tests cover wrong passwords, expired claims, competing refresh requests and immediate logout |
+| Recovery | One-use reset codes revoke every session. Tests cover wrong purpose, expiry, replay, delivery failure and rate limits |
+| Team access | Create, list and rename organizations. Invite, revoke, accept, list, change roles, transfer ownership and remove members. Tests cover cross-organization denial, mismatched emails, owner protection and access changes with existing tokens |
+| Sites | Owners create sites, members list them. Duplicate names and invalid time zones are rejected |
+| Database | Alembic 0002 adds users, logins, memberships, sites and tickets. Upgrade and downgrade preserve 0001 organization records. No automatic assignment of old records to new accounts |
+| Verification | 21 PostgreSQL tests passed on Python 3.12. Ruff, actionlint, clean runtime install, Alembic check and a live Uvicorn registration-to-logout walkthrough passed |
+
+The [manual checklist](ManualTesting.md) covers Swagger and Windows. Neon connection settings were tested without contacting a hosted Neon database. SMTP delivery was mocked. The file mailbox was exercised end to end. A live provider check remains environment-specific.
+
 ## Remaining milestones
 
 All rows below are pending. Each phase requires implementation, updated documentation, tests and a recorded result before the next phase starts.
 
 | Phase | Deliverable | Acceptance check |
 | --- | --- | --- |
-| 2 | Accounts, organizations and roles | Two organizations cannot read or change each other's resources |
 | 3 | Pairing and local checks | Pair once, collect real readings and recover after disconnection |
 | 4 | Metric storage and processing | Repeated batches store once and history matches timestamps |
 | 5 | Live dashboard | Charts recover after reconnect and missing readings stay visible as gaps |

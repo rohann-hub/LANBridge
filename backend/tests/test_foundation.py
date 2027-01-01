@@ -1,9 +1,7 @@
 import socket
-from uuid import uuid4
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -13,21 +11,6 @@ from sqlalchemy.orm import Session
 from app.database import Settings, database_engine
 from app.main import create_app
 from app.models import Organization
-
-
-@pytest.fixture
-def database(monkeypatch):
-    # Never run a downgrade on the configured database.
-    name = f"lanbridge_test_{uuid4().hex}"
-    admin = database_engine(Settings())
-    with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.exec_driver_sql(f"CREATE DATABASE {name}")
-        monkeypatch.setenv("POSTGRES_DB", name)
-        try:
-            yield Config("alembic.ini")
-        finally:
-            conn.exec_driver_sql(f"DROP DATABASE {name}")
-    admin.dispose()
 
 
 @pytest.mark.parametrize(
@@ -60,7 +43,7 @@ def test_outage_keeps_process_live(monkeypatch, caplog):
             assert response.status_code == 503
             assert response.json() == {"detail": "Database unavailable"}
             assert client.get("/health/live").json() == {"status": "alive"}
-    assert "Database readiness failed" in caplog.text
+    assert "Database request failed" in caplog.text
     assert secret not in caplog.text
 
 
