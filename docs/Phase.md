@@ -2,7 +2,7 @@
 
 ## Phase 1 — Backend foundation
 
-**Status: local checks passed. Container startup awaits GitHub Actions.**
+**Status: complete. Local tests and GitHub Actions passed.**
 
 The repository starts on main. The review branch is devX/branch. The six documents in this folder track the current implementation separately from the roadmap.
 
@@ -13,12 +13,12 @@ The repository starts on main. The review branch is devX/branch. The six documen
 | Storage | PostgreSQL 16, SQLAlchemy organization model and Alembic revision 0001 | Insert and read, reject blank names, upgrade twice, check model drift, downgrade and restore |
 | Configuration | Validated database settings, masked password and bounded database timeouts | Six invalid settings cases |
 | Failure handling | Readiness returns 503 and logs the exception type without exposing connection details | Missing table and unreachable database tests |
-| Containers | PostgreSQL volume, one-shot migrations, non-root API and health checks | Compose configuration validated locally. See the Foundation check for runtime results |
+| Containers | PostgreSQL volume, one-shot migrations, non-root API and health checks | Compose configuration validated locally. Build, startup, migration and HTTP probes passed in [Foundation run #2](https://github.com/rohann-hub/LANBridge/actions/runs/53171773920) |
 
 Local result on Python 3.12 and PostgreSQL 16.2: **9 passed**, Ruff lint and formatting passed, Alembic reported no pending model changes. The [setup guide](Setup.md) explains how to repeat these checks.
 A separate clean runtime install passed dependency checks and served readiness with PostgreSQL password authentication. Invalid credentials were rejected. The workflow passed actionlint and Compose rejected missing configuration.
 
-Phase 1 requires a successful build and startup of all Compose services before sign-off. Review the PR without merging automatically. Record failures and rerun affected tests after fixes.
+[PR #1](https://github.com/rohann-hub/LANBridge/pull/1) contains the implementation for manual review. No automatic merge is requested.
 
 ## Remaining milestones
 
