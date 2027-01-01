@@ -27,7 +27,15 @@ services:
 
   api:
     build: ./backend
-    environment: *database
+    environment:
+      <<: *database
+      LANBRIDGE_JWT_SECRET: ${LANBRIDGE_JWT_SECRET:?Set LANBRIDGE_JWT_SECRET}
+      LANBRIDGE_OUTBOX: ${LANBRIDGE_OUTBOX:+/tmp/lanbridge-mail}
+      LANBRIDGE_SMTP_HOST: ${LANBRIDGE_SMTP_HOST:-}
+      LANBRIDGE_SMTP_PORT: ${LANBRIDGE_SMTP_PORT:-587}
+      LANBRIDGE_SMTP_USER: ${LANBRIDGE_SMTP_USER:-}
+      LANBRIDGE_SMTP_PASSWORD: ${LANBRIDGE_SMTP_PASSWORD:-}
+      LANBRIDGE_SENDER: ${LANBRIDGE_SENDER:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

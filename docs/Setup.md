@@ -1,10 +1,27 @@
 # Install and run LANBridge
 
-Use the repository root unless a step says otherwise. Choose Compose for a local deployment or native Python for development. Phase 1 has no login or network agent. Keep the service private.
+Use the repository root unless a step says otherwise. Choose Compose for a local deployment or native Python for development. Upgrading from Phase 1? Follow [ManualTesting](ManualTesting.md). Keep the service private during testing.
+
+## Phase 2 configuration
+
+Keep credentials in the root .env file. Generate a separate random signing secret with `python -c "import secrets; print(secrets.token_hex(32))"`. Set LANBRIDGE_JWT_SECRET to the result. Use the same secret across API workers. A missing key or one shorter than 32 characters prevents startup. Never commit it.
+
+Choose one mail delivery mode.
+
+- **Private development** — set LANBRIDGE_OUTBOX=.outbox. Native runs from backend write .eml files to backend/.outbox. With Compose use `docker compose exec api sh -c 'ls -t /tmp/lanbridge-mail'` and then `docker compose exec api cat /tmp/lanbridge-mail/FILE.eml` with the desired filename. Treat codes as secrets. Never use the file mailbox for shared or public deployments.
+- **SMTP** — remove LANBRIDGE_OUTBOX, which takes precedence. Set LANBRIDGE_SMTP_HOST, LANBRIDGE_SMTP_PORT (587 by default) and LANBRIDGE_SENDER. Set LANBRIDGE_SMTP_USER and LANBRIDGE_SMTP_PASSWORD together for authenticated delivery. The server must support STARTTLS. Registration and password recovery respond before sending. If messages are missing, check API logs and request another code after fixing configuration.
+
+## Neon PostgreSQL
+
+Use Option B below with a development database. Keep the existing Phase 1 split fields. Copy the database name, user and raw password from Neon. For POSTGRES_HOST use the pooled hostname alone, without a URL prefix, port or path. Set POSTGRES_DIRECT_HOST to the corresponding unpooled hostname for migrations. Alternatively use the direct hostname for both. Both must point to the same Neon branch and database.
+
+For .neon.tech hosts the driver requires verified TLS using the system trust store, channel binding and no automatic prepared statements. The application omits local startup options on Neon. Keep the system certificate store current. See [Neon's pooling guide](https://neon.com/docs/connect/connection-pooling). No extension, superuser role or database creation is required to run the application. The migration role needs schema privileges.
+
+Use a separate local test environment for pytest. Do not run the disposable-database suite against Neon. Compose runs its own local PostgreSQL instance, regardless of POSTGRES_HOST. Use a separate local .env with development credentials for Compose.
 
 ## Option A — Docker Compose
 
-Install Docker with Compose v2. Copy the template once. On Windows PowerShell use `Copy-Item .env.example .env`. On Linux or macOS use `cp .env.example .env`. Set POSTGRES_PASSWORD in .env to a fresh random value before startup. For example, generate one with `python -c "import secrets; print(secrets.token_hex(24))"`. Never commit .env.
+Install Docker with Compose v2. Copy the template once. On Windows PowerShell use `Copy-Item .env.example .env`. On Linux or macOS use `cp .env.example .env`. Set the signing secret and mail mode described above. Set POSTGRES_PASSWORD in .env to a fresh random value before startup. For example, generate one with `python -c "import secrets; print(secrets.token_hex(24))"`. Never commit .env.
 
 ```sh
 docker compose config -q
@@ -49,7 +66,7 @@ Stop with Ctrl+C. In a development environment only, use `alembic revision --aut
 
 ## Validation
 
-Use a dedicated test server and a role with CREATEDB. The suite creates random test databases and drops only those databases. Never grant this permission to the production API.
+Use a dedicated local test server and a role with CREATEDB. The suite creates random test databases and drops only those databases. Never grant this permission to the production API.
 
 ```sh
 ruff check .
@@ -66,4 +83,4 @@ uv pip compile dev.in -c requirements.txt -o dev.txt --no-header --no-annotate
 
 ## Deployment boundary
 
-The Compose stack is for local evaluation. For a private staging host, keep the loopback binding and access it through an authenticated tunnel. Verify migrations, readiness and logs on each release. If migration fails, keep traffic off the new version and investigate before retrying. Restore the previous compatible image and database backup if needed. Public launch requires the later authentication, TLS, backup and operational milestones.
+The Compose stack is for local evaluation. For a private staging host, keep the loopback binding and access it through an authenticated tunnel. Verify migrations, readiness and logs on each release. If migration fails, keep traffic off the new version and investigate before retrying. Restore the previous compatible image and database backup if needed. Public launch still requires TLS, backups, shared rate limits and the remaining operational milestones.
