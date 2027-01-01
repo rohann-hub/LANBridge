@@ -22,7 +22,7 @@ A separate clean runtime install passed dependency checks and served readiness w
 
 ## Phase 2 — Accounts and organizations
 
-**Status: local checks passed. Pending final CI verification.**
+**Status: complete.** The [Foundation run](https://github.com/rohann-hub/LANBridge/actions/runs/53177110182) passed Docker startup, migrations, API health checks, formatting and the PostgreSQL suite. [PR #2](https://github.com/rohann-hub/LANBridge/pull/2) is for manual review.**
 
 | Milestone | Implementation and evidence |
 | --- | --- |
