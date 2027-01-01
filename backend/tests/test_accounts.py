@@ -263,6 +263,8 @@ def test_smtp_delivery_and_rollback(client):
 
 
 def test_neon_connection_settings():
+    import certifi
+
     settings = Settings(
         host="example-pooler.neon.tech", direct_host="example.neon.tech"
     )
@@ -273,9 +275,18 @@ def test_neon_connection_settings():
             options = create.call_args.kwargs["connect_args"]
             assert (
                 options["sslmode"] == "verify-full"
+                and options["sslrootcert"] == certifi.where()
                 and options["channel_binding"] == "require"
             )
             assert "options" not in options and options["prepare_threshold"] is None
+
+    local = Settings(host="127.0.0.1")
+    with patch("app.database.create_engine") as create:
+        database_engine(local)
+        options = create.call_args.kwargs["connect_args"]
+        assert options["sslmode"] == "prefer"
+        assert "sslrootcert" not in options
+        assert options["options"] == "-c statement_timeout=10000"
 
 
 def test_short_key_rejected(monkeypatch):

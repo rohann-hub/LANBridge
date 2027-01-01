@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import certifi
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, create_engine
@@ -16,6 +17,7 @@ class Settings(BaseSettings):
     host: str = Field(default="127.0.0.1", min_length=1)
     direct_host: str | None = None
     sslmode: str = "prefer"
+    sslrootcert: str | None = None
     port: int = Field(default=5432, ge=1, le=65535)
     db: str = Field(min_length=1)
     user: str = Field(min_length=1)
@@ -32,11 +34,13 @@ def database_engine(settings: Settings, *, migrate: bool = False) -> Engine:
         port=settings.port,
         database=settings.db,
     )
-    connect = {"connect_timeout": 5, "sslmode": settings.sslmode}
+    connect: dict[str, object] = {"connect_timeout": 5, "sslmode": settings.sslmode}
+    if settings.sslrootcert:
+        connect["sslrootcert"] = settings.sslrootcert
     if host.lower().endswith(".neon.tech"):
         connect.update(
             sslmode="verify-full",
-            sslrootcert="system",
+            sslrootcert=settings.sslrootcert or certifi.where(),
             channel_binding="require",
             prepare_threshold=None,
         )

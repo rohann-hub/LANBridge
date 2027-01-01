@@ -15,7 +15,7 @@ Choose one mail delivery mode.
 
 Use Option B below with a development database. Keep the existing Phase 1 split fields. Copy the database name, user and raw password from Neon. For POSTGRES_HOST use the pooled hostname alone, without a URL prefix, port or path. Set POSTGRES_DIRECT_HOST to the corresponding unpooled hostname for migrations. Alternatively use the direct hostname for both. Both must point to the same Neon branch and database.
 
-For .neon.tech hosts the driver requires verified TLS using the system trust store, channel binding and no automatic prepared statements. The application omits local startup options on Neon. Keep the system certificate store current. See [Neon's pooling guide](https://neon.com/docs/connect/connection-pooling). No extension, superuser role or database creation is required to run the application. The migration role needs schema privileges.
+For .neon.tech hosts the driver requires verified TLS (`verify-full`) using the bundled `certifi` CA certificates (or `POSTGRES_SSLROOTCERT` if set), channel binding and no automatic prepared statements. The application omits local startup options on Neon. See [Neon's pooling guide](https://neon.com/docs/connect/connection-pooling). No extension, superuser role or database creation is required to run the application. The migration role needs schema privileges.
 
 Use a separate local test environment for pytest. Do not run the disposable-database suite against Neon. Compose runs its own local PostgreSQL instance, regardless of POSTGRES_HOST. Use a separate local .env with development credentials for Compose.
 
