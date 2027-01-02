@@ -54,11 +54,11 @@ The incoming Phase 2 commit included the Neon certificate bundle fix. All 21 exi
 
 Local evidence: **35 tests passed** against disposable PostgreSQL 16.2 with Python 3.12. Ruff and actionlint passed. The local sandbox denied ICMP sockets, so the agent reported collection unavailability. No hosted Neon account, physical SNMP device, Windows host or running systemd service was used.
 
-Raw upload receipts enable reliable replay for this phase. Time-series processing, automated server-side retention and historical APIs remain in Phase 4. Alerting remains in Phase 6.
+Raw upload receipts enable reliable replay for this phase. Phase 4 builds time-series processing, retention and historical queries on these receipts. Alerting remains in Phase 6.
 
 ## Phase 4 — Metric storage and processing
 
-**Status: implemented and tested locally. Awaiting CI verification.**
+**Status: complete.** [GitHub Actions](https://github.com/rohann-hub/LANBridge/actions/runs/53255629912) passed the Compose build and migration, health probes, agent packaging, loopback ICMP, all 41 PostgreSQL tests, Redis restart recovery and the six Phase 4 tests on a separate TimescaleDB instance.
 
 The Phase 3 baseline passed all 35 tests before changes. See [manual checks](ManualTesting.md#phase-4) and [setup](Setup.md#phase-4-services). The agent and upload protocol stay at 0.3.0. The API moves to 0.4.0.
 

@@ -87,7 +87,7 @@ jobs:
       - name: Exercise optional TimescaleDB rollups
         working-directory: backend
         run: |
-          docker run -d --name timescale -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB timescale/timescaledb:latest-pg16
+          docker run -d --name timescale -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB timescale/timescaledb:latest-pg16@sha256:753531ae62fe50d3c9c0820b495521fac46652da6b6f21de634ab081114a8f7b
           trap 'docker rm -f timescale' EXIT
           export POSTGRES_HOST=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' timescale)
           test -n "$POSTGRES_HOST"
