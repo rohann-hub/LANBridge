@@ -36,7 +36,12 @@ jobs:
           (cd dist && sha256sum *.whl > SHA256SUMS)
           python -m pip install dist/*.whl
           lanbridge-agent --help
-          python - <<'PY'
+          # Give only the test group ping sockets in a disposable loopback-only network.
+          sudo unshare --net bash -ec '
+            ip link set lo up
+            sysctl -q -w "net.ipv4.ping_group_range=$2 $2"
+            exec setpriv --reuid="$1" --regid="$2" --clear-groups "$3" -
+          ' bash "$(id -u)" "$(id -g)" "$(command -v python)" <<'PY'
           from lanbridge_agent.collect import reachability
           loopback = "127.0.0.1"
           result = reachability({"address": loopback, "device_id": "ci"}, [loopback])
