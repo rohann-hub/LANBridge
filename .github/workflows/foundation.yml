@@ -56,6 +56,48 @@ jobs:
           export POSTGRES_HOST=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q db)")
           test -n "$POSTGRES_HOST"
           python -m pytest -q
+      - name: Verify background recovery after a Redis restart
+        run: |
+          run_sql() {
+            docker compose exec -T db psql -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
+          }
+          docker compose stop redis
+          run_sql <<'SQL'
+          WITH org AS (
+            INSERT INTO organizations (id,name) VALUES (gen_random_uuid(),'CI') RETURNING id
+          ), site AS (
+            INSERT INTO sites (id,organization_id,name,timezone)
+            SELECT gen_random_uuid(),id,'CI','UTC' FROM org RETURNING id
+          ), agent AS (
+            INSERT INTO agents (id,site_id,name,expires_at,revoked,revision)
+            SELECT gen_random_uuid(),id,'CI',now(),false,1 FROM site RETURNING id
+          )
+          INSERT INTO agent_batches (agent_id,batch_id,observed_at,payload)
+          SELECT id,gen_random_uuid(),now(),'{"host":{"cpu_pct": 25},"checks":[]}' FROM agent;
+          SQL
+          curl -fsS http://127.0.0.1:8000/health/ready
+          docker compose start redis
+          for _ in {1..30}; do
+            if [ "$(run_sql -c 'SELECT sum(samples) FROM metric_rollups WHERE total=25')" = 2 ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Exercise optional TimescaleDB rollups
+        working-directory: backend
+        run: |
+          docker run -d --name timescale -e POSTGRES_USER -e POSTGRES_PASSWORD -e POSTGRES_DB timescale/timescaledb:latest-pg16
+          trap 'docker rm -f timescale' EXIT
+          export POSTGRES_HOST=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' timescale)
+          test -n "$POSTGRES_HOST"
+          for _ in {1..30}; do
+            if docker exec timescale pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+              break
+            fi
+            sleep 2
+          done
+          LANBRIDGE_TEST_TIMESCALE=1 python -m pytest -q tests/test_metrics.py
       - uses: actions/upload-artifact@v4
         with:
           name: lanbridge-agent

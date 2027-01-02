@@ -1,4 +1,8 @@
-# Manually test Phase 2
+# Manual testing
+
+[Phase 3 agent](#phase-3) · [Phase 4 history](#phase-4)
+
+## Phase 2
 
 Use two disposable accounts and a development database. Keep your existing .env. Do not replace it with the template. Use the [setup guide](Setup.md) for first-time installation or Neon.
 
@@ -82,3 +86,64 @@ Run `lanbridge-agent once` in the second terminal. In Swagger check GET /api/v1/
 - **Disconnection** — after a successful cycle, stop the local API and leave the agent running for two cycles. Restart the API. Allow up to five minutes for retry. Check that queued falls to zero on a subsequent heartbeat and latest shows a current time.
 - **SNMPv3** — optionally use an authorized lab device with read-only SHA-256 and AES-128 credentials. Add its private IP to allow and fill the matching local snmp section from example.toml. In Swagger use its actual interface index. Restart run mode. Check the first baseline, then inspect latest just after the next interface poll, about one minute later. Intervening ICMP-only polls omit rates.
 - **Revoke last** — on a disposable agent, POST the agent's /revoke route. Expect 204. The running agent stops at the next authenticated request. Starting it again with the same state must fail. Use a fresh directory and pairing code for a new agent.
+
+## Phase 4
+
+Use a development database. Back it up before migrating or starting cleanup. For an existing Phase 3 Windows installation use your original paired agent, never a revoked test agent. Keep the current .env, agent.toml and agent.sqlite3. Stop old processes first. Start each terminal in the repository root, the directory containing both backend and agent. If using full Compose, start the stack from Setup and skip terminals 1 to 3 below.
+
+**1. API and local broker.** Start Docker Desktop in Linux container mode. These commands keep the native API on its existing database, including Neon. Only Redis runs in Docker. If you already have a dedicated local Redis instance, omit docker run.
+
+```powershell
+git switch devX/branch
+git pull --ff-only origin devX/branch
+docker run -d --name lanbridge-redis -p 127.0.0.1:6379:6379 redis:7-alpine
+Set-Location backend
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r dev.txt ..\agent
+alembic upgrade head
+alembic check
+uvicorn app.main:create_app --factory --reload
+```
+
+Expect revision 0004, no new upgrade operations and 200 at http://127.0.0.1:8000/health/ready. On a later run use `docker start lanbridge-redis` instead of creating the container again.
+
+**2. Worker.** In a second PowerShell terminal run the solo worker for local testing.
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\Activate.ps1
+celery -A app.worker worker --pool=solo --without-mingle --without-gossip --loglevel=INFO
+```
+
+**3. Scheduler.** In a third terminal start one Beat instance. Look for metrics.process about every 10 seconds and metrics.expire about every 30 seconds. The worker should log successful tasks.
+
+```powershell
+Set-Location backend
+.\.venv\Scripts\Activate.ps1
+celery -A app.worker beat --loglevel=INFO
+```
+
+**4. Original agent.** In a fourth terminal start the existing paired agent. If it has never been paired, follow [Phase 3](#phase-3) first.
+
+```powershell
+.\backend\.venv\Scripts\Activate.ps1
+Set-Location agent
+lanbridge-agent run
+```
+
+**5. Swagger.** At http://127.0.0.1:8000/docs log in using POST /api/v1/auth/login. Click Authorize and paste only access_token. Find organization_id from GET /api/v1/organizations, agent_id from the organization's /agents and device_id from that agent's /devices. Wait for two agent cycles, about a minute. Open GET /api/v1/organizations/{organization_id}/agents/{agent_id}/history, choose Try it out, fill the two IDs and execute these cases.
+
+| Test | Inputs | Expected |
+| --- | --- | --- |
+| Raw | cpu_pct, raw, leave device_id and dates blank | 200, recent observations with samples 1. Compare the newest value to /latest |
+| Summaries | Repeat with hour, day and week | 200, UTC bucket starts with averages and counts after processing. Allow extra time for old batches |
+| Device | latency_ms, raw and the device ID | 200, delay in milliseconds or null if no reply. With no SNMP setup, in_bps should be null |
+| Validation | loss_pct without device_id or cpu_pct with a device ID | 422 |
+| Isolation | Another account outside this organization, then sign out of Swagger | 404 with the unrelated login, 401 without a token |
+| Empty range | Raw, a one-hour interval before agent enrollment, both timestamps ending in Z | 200 and [] |
+
+**6. Recovery.** In a spare terminal run `docker stop lanbridge-redis` for the dedicated test broker. Keep the agent and API running. Wait for another observation. Raw time should advance while summary counts stop. Run `docker start lanbridge-redis`. With full Compose use `docker compose stop redis` and `docker compose start redis` instead. The worker should reconnect and summaries catch up. A 401 in Swagger means you should sign in again and replace the token. Do not re-pair the agent.
+
+For a precise check, stop the agent after a successful upload, wait for zero pending rows using [Workflow](Workflow.md#phase-4-operations) and compare CPU raw row count to the sum of hourly sample counts for the same completed, UTC-aligned hour. Repeating the read should not change counts.
+
+**7. Automated edge cases.** Only with a separate disposable local PostgreSQL server and CREATEDB, run `python -m pytest tests/test_metrics.py -v` in the activated backend environment. Expect six passing tests covering replay, rollback, isolation, missing values, retention, upgrade and concurrent processing. Do not run this suite against Neon. To stop manual testing press Ctrl+C in the agent, Beat, worker and API terminals, then stop the test Redis container. Pairing persists.

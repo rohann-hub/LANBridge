@@ -17,20 +17,6 @@ API = "/api/v1/agent/"
 DEVICE = {"name": "Test", "address": "127.0.0.1"}
 
 
-@pytest.fixture
-def office(client):
-    owner = bearer(account(client))
-    org = (
-        ORGS
-        + "/"
-        + client.post(ORGS, headers=owner, json={"name": "Team"}).json()["id"]
-    )
-    site = client.post(org + "/sites", headers=owner, json={"name": "HQ"}).json()["id"]
-    pairing = org + "/sites/" + site + "/pairings"
-    code = client.post(pairing, headers=owner, json={"name": "Monitor"}).json()
-    return owner, org, org + "/agents/" + code["agent_id"], code["code"]
-
-
 def enroll(client, code):
     response = client.post(API + "enroll", json={"code": code})
     assert response.status_code == 201
@@ -85,6 +71,7 @@ def test_inventory_and_roles(client, office):
     )
     client.post(ORGS + "/accept", headers=bob, json={"code": mail(client, "invite")})
     assert client.get(path, headers=bob).json() == []
+    assert client.get(node + "/history", headers=bob).status_code == 200
     assert client.post(path, headers=bob, json=DEVICE).status_code == 403
     assert client.post(node + "/revoke", headers=bob).status_code == 403
     for invalid in ("169.254.169.254", "example.com", "0.0.0.0", "192.168.2.0/24"):

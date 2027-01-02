@@ -1,11 +1,11 @@
 # Feature inventory
 
-The API supports verified accounts and multiple organizations. Follow the [manual guide](ManualTesting.md) to test the current backend. Phase 3 adds device checks. The dashboard is upcoming.
+The API supports verified accounts and multiple organizations. Follow the [manual guide](ManualTesting.md) to test the current backend. Phase 4 adds history for host and device measurements. The dashboard is upcoming.
 
 | Action | Owner | Operator | Viewer |
 | --- | --- | --- | --- |
 | Read organization and sites | Yes | Yes | Yes |
-| List agents, active devices and latest readings | Yes | Yes | Yes |
+| List agents, active devices, latest readings and history | Yes | Yes | Yes |
 | Pair or revoke agents and edit inventory | Yes | No | No |
 | Rename organization or add a site | Yes | No | No |
 | Invite, list and manage members | Yes | No | No |
@@ -25,7 +25,9 @@ Each signed-in account can create an organization. Accepting a matching invitati
 | Connectivity | Every 30 seconds measure replies, delay and packet loss | Implemented, 3 |
 | Resource usage | Measure CPU, memory and disk on the agent host and bandwidth on supported SNMPv3 devices | Implemented, 3 |
 | Offline storage | Keep unsent batches in SQLite and replay them without duplicate readings | Implemented, 3 |
-| History | Store time-stamped metrics, aggregate by time range and expire old readings | Planned, 4 |
+| History | Read raw data immediately. Query sample-weighted hourly, daily and weekly means by agent and device, including archived devices | Implemented, 4 |
+| Background processing | Celery processes pending batches in PostgreSQL. Retries and concurrent workers count each batch once | Implemented, 4 |
+| Retention | Expire processed readings after 30 days and summaries after 12 or 24 months by default | Implemented, 4 |
 | Dashboard | Filter devices, review details and show live and historical graphs on mobile and desktop with light and dark themes | Planned, 5 |
 | Alerts | Set thresholds, send email and Discord messages, suppress repeats and report recovery | Planned, 6 |
 | Incidents | Record severity, acknowledge, investigate and close an incident on recovery | Planned, 6 |
@@ -42,5 +44,5 @@ An agent monitors up to 64 individually approved private IPv4 addresses or the l
 | Network map | Save explicit links, zoom, drag and inspect device status | Planned, 7 |
 | Unusual activity | Score latency, loss, bandwidth and resource changes. Show evidence and collect operator feedback | Planned, 8 |
 | Reliability analytics | Show coverage, uptime, peak usage, frequent failures, average delay, time to recovery and time between failures. Define health score weights before release | Planned, 9 |
-| Reports and security | Scheduled PDFs, service targets, audit logs, rate limits, retention, backups and recovery | Planned, 9 |
+| Reports and security | Scheduled PDFs, service targets, audit logs, rate limits, audit retention, backups and recovery | Planned, 9 |
 | Operations | Automated releases, TLS, external health checks, isolated demo data and downloadable agent | Planned, 10 |

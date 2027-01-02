@@ -109,3 +109,35 @@ The CLI handles these calls. Do not use a user JWT here. POST /api/v1/agent/enro
 A new batch returns 201 with `{"stored":true}`. An identical retry returns 200. Conflicting reuse returns 409. Invalid measurements, duplicate devices, unassigned devices, future revisions or times outside the previous 25 hours and next five minutes return 422. An older revision may be replayed after a device edit. The timestamp remains the original observation time.
 
 A successful probe sends three messages. No replies means loss_pct is 100 and latency_ms is null. A blocked or unavailable check has sent and replies equal to zero, null measurements and an error of not_allowed or icmp_unavailable. SNMP fields include interface, snmp (baseline, ok or unavailable), in_bps and out_bps. Rates appear only on valid intervals.
+
+## Phase 4 history
+
+**GET** `/api/v1/organizations/{organization_id}/agents/{agent_id}/history` uses the signed-in member's bearer access token. Owners, operators and viewers can read. The agent token only uploads data and manages its heartbeat and configuration.
+
+| Query parameter | Meaning |
+| --- | --- |
+| metric | Host metric `cpu_pct` (default), `memory_pct` or `disk_pct`. Device metric `latency_ms`, `loss_pct`, `in_bps`, `out_bps`, `sent` or `replies` |
+| device_id | UUID required for device metrics. Omit for the host. Archived devices remain queryable by their original ID |
+| period | `raw` (default), `hour`, `day` or `week` |
+| start, end | ISO 8601 timestamps with UTC Z or an offset. End defaults to now and start defaults to one hour before end. Encode a plus sign as %2B in URLs |
+
+Example query appended to the history path
+
+```text
+?metric=cpu_pct&period=hour&start=2027-01-02T04:00:00Z&end=2027-01-02T06:00:00Z
+```
+
+Example 200 response
+
+```json
+[
+  {"time":"2027-01-02T04:00:00Z","value":27.5,"samples":120},
+  {"time":"2027-01-02T05:00:00Z","value":32.0,"samples":17}
+]
+```
+
+Raw results include start and exclude end. Use up to 24 hours per raw request. A summary request can cover up to 731 days and returns whole UTC buckets intersecting the interval. Weeks begin on Monday. Use aligned boundaries for exact comparisons. Each point includes the observation or bucket start time, the reading or arithmetic mean in the original unit and the count of valid values. Summaries can change as new samples arrive. There is no interpolation. Missing measurements give null and zero samples. Empty periods are absent. An empty series returns 200 and `[]`.
+
+Results are ascending, limited to 5,000 points and marked no-store. Split large windows at aligned boundaries. Missing or invalid login returns 401. Unrelated organizations, agents or devices return 404. Invalid metrics, device combinations, ranges, missing offsets or excessive point counts return 422. Database failures return 503. No worker or broker credential is accepted by this route.
+
+The upload and latest routes remain unchanged. Duplicate IDs are compared while the raw record exists. After expiry an original replay is outside the 25-hour upload window. Always issue a new batch ID for a new observation.

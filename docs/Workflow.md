@@ -39,3 +39,21 @@ For schema changes, edit the model, generate an Alembic revision and inspect its
 6. A viewer reviews trends. An authorized operator exports reports with time range and data coverage. The owner can revoke agents and review access logs.
 
 The public demo will use simulated devices and disabled outbound notifications. A successful ping confirms a network reply only. It cannot confirm that a printer can print.
+
+## Phase 4 operations
+
+1. Back up the database. Run revision 0004 before starting the new API or workers. Check [retention settings](Setup.md#phase-4-services) before enabling the scheduler. Old Phase 3 rows enter the same work list as new uploads.
+2. Start Redis, one Beat scheduler and at least one Celery worker. A processing trigger runs every 10 seconds. One task handles at most ten transactions of 100 batches. More workers can process separate pending rows. Check the number and age of pending rows during backfill.
+3. Read raw history immediately. Compare the same metric and aligned interval with its summary after the worker catches up. A delayed upload updates old intervals. Treat gaps and nulls as missing measurements.
+4. If Redis, Beat or the worker stops, latest and raw requests continue while summaries lag. Restore the failed service. A fresh trigger recovers work even after a broker data loss. Transient database errors retry with backoff. Repeated failures need investigation. Check logs for `metrics.process` and `metrics.expire`, migration state, disk capacity and database reachability. Never flip flags manually to clear a backlog.
+5. Every 30 seconds the cleanup task selects up to 5,000 eligible rows per tier. It skips locked rows and unprocessed raw data. Expiry uses observation time and retains the partial cutoff hour/day. Monitor backlog and disk usage during outages. Large backfills may take multiple sweeps.
+6. Stop Beat and workers before a rollback. Revision 0003 retains surviving raw batches but removes all summary history. Restore the pre-release backup to recover expired readings or older summaries. Restore the matching application version too.
+
+Read-only operational check for the database administrator
+
+```sql
+SELECT count(*) AS pending, min(received_at) AS oldest_pending
+FROM agent_batches WHERE NOT processed;
+```
+
+A quiet, healthy installation drains to zero. On a busy server verify that the oldest pending time advances. Readiness checks database access and schema only. Check the worker and scheduler separately.

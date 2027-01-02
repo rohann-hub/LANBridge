@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.database import Settings, database_engine
 from app.main import create_app
+from tests.accounts import ORGS, account, bearer
 
 
 @pytest.fixture(autouse=True)
@@ -40,3 +41,17 @@ def client(database):
     command.upgrade(database, "head")
     with TestClient(create_app()) as client:
         yield client
+
+
+@pytest.fixture
+def office(client):
+    owner = bearer(account(client))
+    org = (
+        ORGS
+        + "/"
+        + client.post(ORGS, headers=owner, json={"name": "Team"}).json()["id"]
+    )
+    site = client.post(org + "/sites", headers=owner, json={"name": "HQ"}).json()["id"]
+    pairing = org + "/sites/" + site + "/pairings"
+    code = client.post(pairing, headers=owner, json={"name": "Monitor"}).json()
+    return owner, org, org + "/agents/" + code["agent_id"], code["code"]
