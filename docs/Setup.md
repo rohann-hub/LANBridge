@@ -141,3 +141,45 @@ Use a dedicated Redis instance per deployment. Only trusted schedulers and worke
 Skip this on Neon. Plain PostgreSQL is the default. On a self-managed TimescaleDB host, have an administrator enable the extension in the target database. Stop workers, back up data and apply 0004. From backend run `psql -v ON_ERROR_STOP=1 -f timescale.sql` with the direct database selected via the standard PostgreSQL environment or service file. The script converts metric_rollups to seven-day chunks and can move existing rows, which takes locks. Confirm the table appears in `timescaledb_information.hypertables`, then restart workers. Do not add a second retention policy.
 
 On a disposable TimescaleDB test server only, run `LANBRIDGE_TEST_TIMESCALE=1 python -m pytest tests/test_metrics.py -q` in Bash. The normal PostgreSQL suite requires no extension or running Redis. CI also exercises broker recovery with a real Compose worker.
+
+## Phase 5 frontend
+
+Install Node.js 24 LTS with npm. Use the existing Phase 4 API and database. From the repository root run these commands in another PowerShell terminal.
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open [LANBridge](http://127.0.0.1:5173). Sign in with your verified email and password. Existing organizations, agents and devices are available immediately. For a new account, see the private development mailbox or SMTP instructions above. See the [manual checks](ManualTesting.md#phase-5).
+
+The Vite development and preview servers proxy /api/v1 to http://127.0.0.1:8000. If your local port differs, set $env:LANBRIDGE_API in the frontend terminal to the trusted API origin before starting Vite. Do not add a trailing path. Never place tokens, connection strings, agent files or the backend .env in frontend or public assets.
+
+### Build and check
+
+From frontend run the following commands.
+
+```powershell
+npm test
+npm run build
+npm audit
+npm run preview -- --host 127.0.0.1
+```
+
+The build checks TypeScript and writes frontend/dist. Preview is a local smoke test. For deployment serve dist at the HTTPS origin root and reverse proxy /api/v1 to the existing API, preserving Authorization and the full path. Use short caching for index.html and immutable caching for hashed assets. Never cache authenticated API responses. The web client has no direct database connection. Neon stays behind the existing API.
+
+### Browser integration tests
+
+Use only an isolated local test stack with an empty disposable PostgreSQL database, applied migrations, native API, private file outbox, Redis, worker and one Beat process. The tests create accounts, organizations, a pairing, a device and readings. They use the real agent HTTP protocol with test measurements. They do not require ICMP permissions or physical SNMP equipment. Keep the server and outbox isolated from real data. Do not run against a hosted or shared database.
+
+Stop any preview on port 4173. After building, in frontend set the following variables for Playwright only. Match the API origin and the absolute path of its existing test mailbox. This example assumes a native API using backend/.outbox.
+
+```powershell
+npx playwright install chromium
+$env:LANBRIDGE_API = "http://127.0.0.1:8000"
+$env:LANBRIDGE_OUTBOX = (Resolve-Path ..\backend\.outbox).Path
+npm run test:e2e
+```
+
+Playwright starts the built preview on loopback, exercises the UI and checks selected screens with axe. The suite requires an explicit loopback API and an absolute mailbox path. Dispose of the dedicated test environment after the run. Do not share Playwright failure reports containing private test data.

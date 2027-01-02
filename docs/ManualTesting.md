@@ -1,6 +1,6 @@
 # Manual testing
 
-[Phase 3 agent](#phase-3) · [Phase 4 history](#phase-4)
+[Phase 3 agent](#phase-3) · [Phase 4 history](#phase-4) · [Phase 5 dashboard](#phase-5)
 
 ## Phase 2
 
@@ -150,3 +150,33 @@ The metric dropdown should list three host and six device metrics. If only host 
 For a precise check, stop the agent after a successful upload, wait for zero pending rows using [Workflow](Workflow.md#phase-4-operations) and compare CPU raw row count to the sum of hourly sample counts for the same completed, UTC-aligned hour. Repeating the read should not change counts.
 
 **7. Automated edge cases.** Only with a separate disposable local PostgreSQL server and CREATEDB, run `python -m pytest tests/test_metrics.py -v` in the activated backend environment. Expect seven passing tests covering replay, rollback, isolation, missing values, retention, upgrade and concurrent processing. Do not run this suite against Neon. To stop manual testing press Ctrl+C in the agent, Beat, worker and API terminals, then stop the test Redis container. Pairing persists.
+
+## Phase 5
+
+**1. Start the existing services.** Use the [Phase 4 steps 1–4](#phase-4) for the API, Redis, worker, Beat and a paired agent. Keep the current database and agent configuration. If the existing local Redis container is stopped, run `docker start lanbridge-redis`. Check [API readiness](http://127.0.0.1:8000/health/ready) for `ready`. No additional migration is needed.
+
+**2. Start the dashboard.** With Node.js 24 in a separate PowerShell terminal, run from the repository root.
+
+```powershell
+Set-Location frontend
+npm ci
+npm test
+npm run build
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Expect passing unit tests and a completed build. Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Sign in with your existing verified account. To test onboarding instead, create a test account, verify it with the mailbox code, create an organization, add a site and pair a fresh test agent under **Agents**. Keep the code dialog open until the CLI accepts it. Never overwrite an existing agent configuration for this test.
+
+**3. Check the following cases.** Use a disposable workspace for changes.
+
+| Test | Expected result |
+| --- | --- |
+| Select the workspace, site and online agent. Wait one or two agent cycles | CPU, memory and disk reflect the host. Compare with the latest API sample. A silent agent shows unavailable values |
+| Click a resource card, choose 1h, 24h, 7d, 30d and 1y, then switch to table view | Raw, hourly, daily and weekly data match the same history range. Summaries may take a worker cycle. Times display locally |
+| Search Devices by name or IP, change status filters and open a row | Only matching devices appear. Check latency, loss, packets sent, replies and interface rates. Missing SNMP values remain unavailable. Zero loss displays as 0% |
+| In browser DevTools set Network to Offline, keep the agent running and wait for another upload. Restore the network without reloading | The offline notice clears, the selected metric stays active and new timestamps appear. To test gaps separately, stop the test agent for two cycles and restart it. The line breaks over missed readings |
+| Add an invalid address, correct it to an unused allowed address, then edit and archive the test device | An invalid field shows an error. Valid edits refresh inventory. The archived row disappears. Viewer and operator accounts have no write controls in that workspace |
+| Toggle theme, resize to 360 px, navigate with Tab and Enter and dismiss a dialog with Escape | The chart fits, the mobile navigation stays usable and focus returns to the trigger. Check reduced motion and use the data table for exact values |
+| Sign out and reload | The sign-in form appears. Theme persists. Reloading an active page also requires sign-in because credentials are in memory |
+
+**4. Finish.** Press Ctrl+C in the Vite terminal. Stop any Phase 4 processes you started for this test as described above. See [automated browser tests](Setup.md#browser-integration-tests) for the disposable integration suite.

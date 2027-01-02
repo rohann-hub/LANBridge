@@ -4,7 +4,9 @@
 
 ```mermaid
 flowchart TD
-  Client[Local operator] -->|HTTP on loopback| API[Uvicorn and FastAPI]
+  Client[React dashboard] -->|Same origin /api/v1| Proxy[Vite local proxy]
+  Proxy -->|HTTP on loopback| API[Uvicorn and FastAPI]
+  Agent[Python agent] -->|Heartbeat and batches| API
   API -->|One-time codes| Mail[SMTP or private test mailbox]
   API -->|JWT and live session| Role[Membership check]
   Role --> ORM
@@ -92,6 +94,14 @@ The summary primary key contains agent ID, source (host or device UUID), metric,
 
 Raw reads use the existing agent and observation index. Additional time indexes bound expiry scans. The normal schema works on Neon without extensions. The optional TimescaleDB script partitions only summaries by bucket. Raw batch uniqueness remains independent of time. See [setup](Setup.md#phase-4-services) for operations and limits.
 
+## Phase 5 web client
+
+The frontend runs independently of Compose. React and TypeScript render the workspace with Tailwind CSS, shadcn/ui controls, Lucide icons and Motion transitions. The browser downloads a local Inter font. Vite splits the authenticated workspace and ECharts into separate bundles. The chart registers the canvas renderer, line, grid and tooltip modules. A resize observer adjusts the canvas to its container. A data table offers the same measurements without relying on color, hover or canvas support.
+
+TanStack Query keys include the organization and agent path, metric, range and optional device. Active views poll [existing HTTP routes](API.md#dashboard-requests) and revalidate on focus and reconnect. The user can refresh manually. Empty series, unavailable readings, access errors and browser connectivity have separate states. Rendering inserts breaks at missed intervals and keeps nulls distinct from zero. The server computes rollups. The client weights the displayed mean by sample count.
+
+The browser holds the token pair and query cache in memory. Concurrent 401s share one refresh request, then retry once. A rejected refresh or sign-out clears the session and cache. Reloading requires sign-in again. Only the theme persists in local storage. Owner controls follow the current membership. The API remains responsible for authorization. Database, Redis, signing, agent and SNMP credentials stay outside the browser. The frontend needs no database extension, migration, CORS change or WebSocket server.
+
 ## Planned application
 
 ```mermaid
@@ -113,7 +123,7 @@ flowchart TD
 1. The agent checks only approved devices. It keeps SNMP credentials local and uploads measurements with original times and batch IDs.
 2. The API verifies the agent and site. It saves readings and pending jobs together before acknowledging a batch. Redis transports work. PostgreSQL retains unfinished jobs for recovery.
 3. Workers evaluate alerts and publish updates after saving state. Retried uploads must not create duplicate incidents.
-4. React, TypeScript, Vite, Tailwind CSS and shadcn/ui provide the dashboard. ECharts draws history and React Flow displays the map. On reconnect the client refreshes its snapshot.
+4. React, TypeScript, Vite, Tailwind CSS and shadcn/ui provide the dashboard. ECharts draws history. React Flow is planned for the map. On reconnect the client refreshes its snapshot.
 5. Pandas, NumPy and scikit-learn support later offline model evaluation. Model output is advisory.
 
 The planned Linux VPS or EC2 deployment requires HTTPS, independent backups and monitoring. One cloud host is a single point of failure. Test capacity and recovery before offering a service target.
