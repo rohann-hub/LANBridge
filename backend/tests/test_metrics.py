@@ -308,3 +308,20 @@ def test_parallel_workers_and_history_limit(client, office, engine):
         node + "/history", params={**params, "period": "hour"}, headers=owner
     ).json()
     assert sum(p["samples"] for p in result) == 5001
+
+
+def test_swagger_lists_all_history_metrics(client):
+    path = "/api/v1/organizations/{organization_id}/agents/{agent_id}/history"
+    operation = client.get("/openapi.json").json()["paths"][path]["get"]
+    metric = next(p for p in operation["parameters"] if p["name"] == "metric")
+    assert set(metric["schema"]["enum"]) == {
+        "cpu_pct",
+        "memory_pct",
+        "disk_pct",
+        "latency_ms",
+        "loss_pct",
+        "in_bps",
+        "out_bps",
+        "sent",
+        "replies",
+    }

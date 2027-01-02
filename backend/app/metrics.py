@@ -16,6 +16,7 @@ from app.organizations import Member
 router = APIRouter(tags=["Monitoring"])
 HostMetric = Literal["cpu_pct", "memory_pct", "disk_pct"]
 DeviceMetric = Literal["latency_ms", "loss_pct", "in_bps", "out_bps", "sent", "replies"]
+Metric = Literal[HostMetric, DeviceMetric]
 Period = Literal["raw", "hour", "day", "week"]
 
 
@@ -60,9 +61,7 @@ SELECT count(*) FROM claimed
 
 
 def process(connection):
-    return connection.scalar(
-        PROCESS, {"metrics": [*get_args(HostMetric), *get_args(DeviceMetric)]}
-    )
+    return connection.scalar(PROCESS, {"metrics": list(get_args(Metric))})
 
 
 RAW = text("""
@@ -95,7 +94,7 @@ def history(
     membership: Member,
     agent_id: UUID,
     response: Response,
-    metric: HostMetric | DeviceMetric = "cpu_pct",
+    metric: Metric = "cpu_pct",
     period: Period = "raw",
     device_id: UUID | None = None,
     start: AwareDatetime | None = None,

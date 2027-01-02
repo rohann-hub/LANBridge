@@ -138,12 +138,15 @@ lanbridge-agent run
 | Raw | cpu_pct, raw, leave device_id and dates blank | 200, recent observations with samples 1. Compare the newest value to /latest |
 | Summaries | Repeat with hour, day and week | 200, UTC bucket starts with averages and counts after processing. Allow extra time for old batches |
 | Device | latency_ms, raw and the device ID | 200, delay in milliseconds or null if no reply. With no SNMP setup, in_bps should be null |
+| Packet loss | loss_pct, raw and the device ID | 200, percentage from 0 to 100 or null if no check ran |
 | Validation | loss_pct without device_id or cpu_pct with a device ID | 422 |
 | Isolation | Another account outside this organization, then sign out of Swagger | 404 with the unrelated login, 401 without a token |
 | Empty range | Raw, a one-hour interval before agent enrollment, both timestamps ending in Z | 200 and [] |
+
+The metric dropdown should list three host and six device metrics. If only host metrics appear after upgrading, restart the API, refresh /docs with Ctrl+F5 and authorize again.
 
 **6. Recovery.** In a spare terminal run `docker stop lanbridge-redis` for the dedicated test broker. Keep the agent and API running. Wait for another observation. Raw time should advance while summary counts stop. Run `docker start lanbridge-redis`. With full Compose use `docker compose stop redis` and `docker compose start redis` instead. The worker should reconnect and summaries catch up. A 401 in Swagger means you should sign in again and replace the token. Do not re-pair the agent.
 
 For a precise check, stop the agent after a successful upload, wait for zero pending rows using [Workflow](Workflow.md#phase-4-operations) and compare CPU raw row count to the sum of hourly sample counts for the same completed, UTC-aligned hour. Repeating the read should not change counts.
 
-**7. Automated edge cases.** Only with a separate disposable local PostgreSQL server and CREATEDB, run `python -m pytest tests/test_metrics.py -v` in the activated backend environment. Expect six passing tests covering replay, rollback, isolation, missing values, retention, upgrade and concurrent processing. Do not run this suite against Neon. To stop manual testing press Ctrl+C in the agent, Beat, worker and API terminals, then stop the test Redis container. Pairing persists.
+**7. Automated edge cases.** Only with a separate disposable local PostgreSQL server and CREATEDB, run `python -m pytest tests/test_metrics.py -v` in the activated backend environment. Expect seven passing tests covering replay, rollback, isolation, missing values, retention, upgrade and concurrent processing. Do not run this suite against Neon. To stop manual testing press Ctrl+C in the agent, Beat, worker and API terminals, then stop the test Redis container. Pairing persists.

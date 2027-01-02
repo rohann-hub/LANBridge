@@ -73,6 +73,8 @@ The Phase 3 baseline passed all 35 tests before changes. See [manual checks](Man
 
 Local result on Python 3.12 and PostgreSQL 16.2: **41 passed**. Ruff lint, formatting, actionlint, clean runtime dependency check, Alembic upgrade, downgrade and schema drift checks passed. The normal migration uses no extensions. Neon connection settings were tested without accessing a hosted Neon database. Windows and hosted Neon remain manual environment checks.
 
+**Swagger follow-up.** The history parameter now exposes one enum for all nine metrics. The previous split schema hid device options in Swagger UI. The new schema test failed before the fix. All 42 tests and Ruff passed after it. All nine options were selected successfully in Chromium with Swagger UI 5.36.0.
+
 ## Remaining milestones
 
 All rows below are pending. Each phase requires implementation, updated documentation, tests and a recorded result before the next phase starts.
