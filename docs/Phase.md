@@ -37,7 +37,9 @@ The [manual checklist](ManualTesting.md) covers Swagger and Windows. Neon connec
 
 ## Phase 3 — Monitoring agent
 
-**Status: local suite passed. Container and loopback CI verification pending.**
+**Status: complete.** [PR #3](https://github.com/rohann-hub/LANBridge/pull/3) is ready for manual review.
+
+[GitHub Actions](https://github.com/rohann-hub/LANBridge/actions/runs/53239791372) passed the Compose build, migration, health checks, real loopback ICMP check (three replies and zero loss) and all 35 tests. The first runner denied ping sockets. The successful run used an isolated loopback network with ping permission for the test group and an unprivileged agent. The run published the [agent wheel and SHA256SUMS](https://github.com/rohann-hub/LANBridge/actions/runs/53239791372/artifacts/18441349922).
 
 The incoming Phase 2 commit included the Neon certificate bundle fix. All 21 existing tests passed before implementation. The [manual walkthrough](ManualTesting.md#phase-3) covers the new API and agent.
 
