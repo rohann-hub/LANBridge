@@ -1,53 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from email import message_from_bytes
 from unittest.mock import patch
 
 import jwt
 import pytest
 from alembic import command
-from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.database import Settings, database_engine
 from app.mail import AuthSettings, digest
-from app.main import create_app
 from app.models import Login, Ticket, User
-
-AUTH = "/api/v1/auth"
-ORGS = "/api/v1/organizations"
-PASSWORD = "test-only-long-password"
-
-
-@pytest.fixture
-def client(database):
-    command.upgrade(database, "head")
-    with TestClient(create_app()) as client:
-        yield client
-
-
-def mail(client, purpose):
-    (path,) = client.app.state.auth.outbox.glob("*.eml")
-    message = message_from_bytes(path.read_bytes())
-    path.unlink()
-    assert purpose in message["Subject"]
-    return message.get_payload(decode=True).decode().splitlines()[2]
-
-
-def bearer(tokens):
-    return {"Authorization": "Bearer " + tokens["access_token"]}
-
-
-def account(client, name="alice"):
-    body = {"email": f"{name}@example.com", "password": PASSWORD}
-    assert client.post(AUTH + "/register", json=body).status_code == 202
-    assert (
-        client.post(AUTH + "/verify", json={"code": mail(client, "verify")}).status_code
-        == 201
-    )
-    return client.post(AUTH + "/login", json=body).json()
+from tests.accounts import AUTH, ORGS, PASSWORD, account, bearer, mail
 
 
 def test_registration(client):

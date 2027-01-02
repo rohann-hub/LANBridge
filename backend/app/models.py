@@ -5,10 +5,13 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     String,
     UniqueConstraint,
     func,
+    text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -94,3 +97,58 @@ class Ticket(Base):
         ForeignKey("organizations.id", ondelete="CASCADE")
     )
     role: Mapped[str | None]
+
+
+class Agent(Base):
+    __tablename__ = "agents"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    site_id: Mapped[UUID] = mapped_column(ForeignKey("sites.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    pairing_hash: Mapped[str | None] = mapped_column(unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    token_hash: Mapped[str | None] = mapped_column(unique=True)
+    revoked: Mapped[bool] = mapped_column(default=False)
+    revision: Mapped[int] = mapped_column(default=1)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class Device(Base):
+    __tablename__ = "devices"
+    __table_args__ = (
+        Index(
+            "active_agent_address",
+            "agent_id",
+            "address",
+            unique=True,
+            postgresql_where=text("NOT archived"),
+        ),
+        Index(
+            "active_agent_name",
+            "agent_id",
+            "name",
+            unique=True,
+            postgresql_where=text("NOT archived"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    address: Mapped[str]
+    interface: Mapped[int | None]
+    archived: Mapped[bool] = mapped_column(default=False)
+
+
+class Batch(Base):
+    __tablename__ = "agent_batches"
+    __table_args__ = (Index("agent_observation", "agent_id", "observed_at"),)
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    batch_id: Mapped[UUID] = mapped_column(primary_key=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    payload: Mapped[dict] = mapped_column(JSONB)

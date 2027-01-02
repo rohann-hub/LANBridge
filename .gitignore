@@ -9,3 +9,8 @@ __pycache__/
 .coverage
 .outbox/
 *.eml
+agent.toml
+*.sqlite3*
+*.egg-info/
+build/
+dist/

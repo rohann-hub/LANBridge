@@ -35,13 +35,31 @@ A separate clean runtime install passed dependency checks and served readiness w
 
 The [manual checklist](ManualTesting.md) covers Swagger and Windows. Neon connection settings were tested without contacting a hosted Neon database. SMTP delivery was mocked. The file mailbox was exercised end to end. A live provider check remains environment-specific.
 
+## Phase 3 — Monitoring agent
+
+**Status: local suite passed. Container and loopback CI verification pending.**
+
+The incoming Phase 2 commit included the Neon certificate bundle fix. All 21 existing tests passed before implementation. The [manual walkthrough](ManualTesting.md#phase-3) covers the new API and agent.
+
+| Milestone | Implementation and validation |
+| --- | --- |
+| Pairing and heartbeat | Ten-minute, site-bound codes and revocable agent tokens. Tested a concurrent enrollment race, expiry, status changes, credential separation and revocation across restart |
+| Inventory | Owners add, replace and archive devices. Tests cover site isolation, viewer restrictions, invalid addresses, duplicates, revision changes and the local allowlist |
+| Collectors | Three ICMP echoes, median latency and loss, CPU, memory, disk and read-only SNMPv3 interface rates. Tested partial replies, missing permissions, counter resets and a real authenticated loopback SNMP exchange with controlled counters |
+| Offline handling | SQLite identity, configuration and queue. Tests cover restart, bounded replay, size and age limits, retry timing, duplicate IDs, stale observations and malformed data |
+| Packaging | Built and installed the wheel in a fresh environment. A Uvicorn smoke test registered an account, linked a site, paired the CLI, uploaded twice and confirmed rejection after revocation |
+| Database | Alembic 0003 adds three ordinary PostgreSQL tables. Upgrade, downgrade and schema drift checks passed. The existing Neon TLS and migration tests remain in the suite |
+
+Local evidence: **35 tests passed** against disposable PostgreSQL 16.2 with Python 3.12. Ruff and actionlint passed. The local sandbox denied ICMP sockets, so the agent reported collection unavailability. No hosted Neon account, physical SNMP device, Windows host or running systemd service was used.
+
+Raw upload receipts enable reliable replay for this phase. Time-series processing, automated server-side retention and historical APIs remain in Phase 4. Alerting remains in Phase 6.
+
 ## Remaining milestones
 
 All rows below are pending. Each phase requires implementation, updated documentation, tests and a recorded result before the next phase starts.
 
 | Phase | Deliverable | Acceptance check |
 | --- | --- | --- |
-| 3 | Pairing and local checks | Pair once, collect real readings and recover after disconnection |
 | 4 | Metric storage and processing | Repeated batches store once and history matches timestamps |
 | 5 | Live dashboard | Charts recover after reconnect and missing readings stay visible as gaps |
 | 6 | Alerts and incidents | One outage and recovery produce one notification each |

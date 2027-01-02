@@ -2,9 +2,12 @@ import secrets
 from uuid import uuid4
 
 import pytest
+from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 
 from app.database import Settings, database_engine
+from app.main import create_app
 
 
 @pytest.fixture(autouse=True)
@@ -30,3 +33,10 @@ def database(monkeypatch):
         finally:
             conn.exec_driver_sql(f"DROP DATABASE {name}")
     admin.dispose()
+
+
+@pytest.fixture
+def client(database):
+    command.upgrade(database, "head")
+    with TestClient(create_app()) as client:
+        yield client

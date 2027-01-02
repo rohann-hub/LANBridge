@@ -1,0 +1,8 @@
+server = "http://127.0.0.1:8000"
+allow = ["127.0.0.1"]
+
+# Optional read-only SNMPv3 credentials. Add the same address to allow.
+# [snmp."192.168.1.10"]
+# user = "monitor"
+# auth = "replace-locally"
+# privacy = "replace-locally"

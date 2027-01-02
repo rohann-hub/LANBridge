@@ -20,6 +20,15 @@ For schema changes, edit the model, generate an Alembic revision and inspect its
 
 [Run these steps in Swagger](ManualTesting.md). Revision 0002 adds account data. Downgrading to 0001 removes all Phase 2 tables, including credentials and site records. Restore a backup if those records are needed.
 
+## Monitoring operations
+
+1. Pair the agent and add an approved target using [ManualTesting](ManualTesting.md#phase-3). The agent keeps its identity and config beside agent.toml. Use one process per state directory.
+2. In run mode a cycle starts about every 30 seconds. The agent sends a heartbeat, refreshes changed configuration, checks targets and saves a timestamped batch before upload. Interface counters are sampled about every 60 seconds. The first reading establishes a baseline. Throughput is eight times the change in octets divided by elapsed seconds. A counter reset or discontinuity starts a new baseline.
+3. When disconnected, the agent continues on its last valid configuration. It retries with jittered exponential delay up to five minutes and respects numeric Retry-After seconds. The queue drops oldest entries after 24 hours or 100 MB of payload. SQLite file overhead is separate. Lost entries increment the dropped counter.
+4. After reconnect the newest reading goes first, followed by up to five older batches each cycle. Confirmed uploads leave the queue. A repeated ID with identical contents is safe. Permanent HTTP 409, 413 or 422 responses are logged and counted as drops. Correct the clock or device configuration before retrying if drops increase.
+5. A silent heartbeat after 90 seconds means the agent has stopped reporting. Check its machine and connection before inspecting a device. A stale sample is historical evidence only. An offline agent cannot learn of revocation until it reconnects. Stop it locally for immediate shutdown.
+6. For retirement revoke the credential, stop the service and remove the local credential file only after deciding what to do with pending data. Revocation disables future uploads. Re-pair in a fresh directory. Downgrading to 0002 drops the agent tables and readings, so back up data first.
+
 ## Planned end-to-end workflow
 
 1. An owner verifies their account, creates an office site and pairs a Linux agent with a single-use code. The owner selects allowed devices and alert recipients.

@@ -10,7 +10,7 @@ from limits.strategies import FixedWindowRateLimiter
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from app import auth, organizations
+from app import agents, auth, organizations
 from app.database import Settings, database_engine
 from app.mail import AuthSettings
 from app.models import Base
@@ -28,12 +28,12 @@ def create_app() -> FastAPI:
         finally:
             engine.dispose()
 
-    app = FastAPI(title="LANBridge", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="LANBridge", version="0.3.0", lifespan=lifespan)
 
     app.state.engine = engine
     app.state.limiter = FixedWindowRateLimiter(MemoryStorage())
     app.state.auth = AuthSettings()
-    for router in (auth.router, organizations.router):
+    for router in (auth.router, organizations.router, agents.router):
         app.include_router(router, prefix="/api/v1")
 
     @app.exception_handler(RequestValidationError)
