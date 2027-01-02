@@ -57,3 +57,11 @@ FROM agent_batches WHERE NOT processed;
 ```
 
 A quiet, healthy installation drains to zero. On a busy server verify that the oldest pending time advances. Readiness checks database access and schema only. Check the worker and scheduler separately.
+
+## Phase 5 dashboard workflow
+
+1. Sign in with a verified account. Select a workspace, create one or use an invitation code for that email. Owners can manage roles and sites under **Organization**.
+2. For a new site, choose **Agents → Pair agent**. Keep the dialog open until you have used the private code with the CLI. A paired computer can run without the browser. Existing Phase 3 agents need no new code.
+3. Use **Overview** to select a site and agent. Owners can add an authorized device. The agent still enforces its local allowlist. Wait for a fresh upload after changing configuration.
+4. Choose a host card or open a device row. Switch metrics, time ranges and the table view. Full, partial and zero replies correspond to Reachable, Partial loss and Unreachable. Errors, missing checks, stale samples, inactive agents and old configuration revisions give Unknown. A zero reading remains zero.
+5. After a network interruption, the active view reloads on reconnect. Use **Refresh readings** to retry earlier. If summaries lag behind raw data, check the Phase 4 worker and scheduler. Use **Sign out** to revoke the session. Closing the tab alone discards the in-memory tokens without calling the logout API.

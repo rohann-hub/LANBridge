@@ -141,3 +141,17 @@ Raw results include start and exclude end. Use up to 24 hours per raw request. A
 Results are ascending, limited to 5,000 points and marked no-store. Split large windows at aligned boundaries. Missing or invalid login returns 401. Unrelated organizations, agents or devices return 404. Invalid metrics, device combinations, ranges, missing offsets or excessive point counts return 422. Database failures return 503. No worker or broker credential is accepted by this route.
 
 The upload and latest routes remain unchanged. Duplicate IDs are compared while the raw record exists. After expiry an original replay is outside the 25-hour upload window. Always issue a new batch ID for a new observation.
+
+## Dashboard requests
+
+The browser uses same-origin `/api/v1` and existing human endpoints. It polls agents and latest readings every 15 seconds in the monitoring view, organizations, sites and inventory every 30 seconds and the account every minute. A first-upload 404 from latest shows a waiting message. Other request failures show an error. Refresh and reconnect trigger active reads. Sign-in, refresh and membership changes use the contracts above.
+
+| Range | History period | Requested window | Refresh |
+| --- | --- | --- | --- |
+| 1h | raw | 1 hour | 15 seconds |
+| 24h | raw | 24 hours | 60 seconds |
+| 7d | hour | 7 days | 60 seconds |
+| 30d | day | 30 days | 60 seconds |
+| 1y | week | 365 days | 60 seconds |
+
+Each request sends explicit UTC start and end times. Tables display browser-local times. The first point of an aggregate may precede the window because the API returns whole UTC buckets. Peak average is the highest bucket mean. Device metrics send the selected device ID. Host requests omit it. The browser never enrolls an agent or uploads measurements.

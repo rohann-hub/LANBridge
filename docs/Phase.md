@@ -75,13 +75,27 @@ Local result on Python 3.12 and PostgreSQL 16.2: **41 passed**. Ruff lint, forma
 
 **Swagger follow-up.** The history parameter now exposes one enum for all nine metrics. The previous split schema hid device options in Swagger UI. The new schema test failed before the fix. All 42 tests and Ruff passed after it. All nine options were selected successfully in Chromium with Swagger UI 5.36.0.
 
+## Phase 5 — Live dashboard
+
+**Implemented and tested locally.** The web client is version 0.5.0. The API remains 0.4.0 and the agent remains 0.3.0. Changes are confined to the frontend and documentation. See [setup](Setup.md#phase-5-frontend), [features](Feature.md#phase-5-dashboard) and [manual testing](ManualTesting.md#phase-5).
+
+| Area | Evidence |
+| --- | --- |
+| Build and performance | Node 24 clean install, TypeScript, Prettier and Vite production build passed. The main JavaScript file measured 130.62 kB gzip, with separate workspace (28.57 kB) and plotting (165.27 kB) chunks. npm audit reported zero vulnerabilities |
+| Frontend logic | 9 unit tests passed for gaps, missing readings, rate units, ranges, reachability, stale snapshots, single-use refresh, authorization and logout |
+| End-to-end | 3 Chromium tests passed against the built preview, FastAPI, disposable PostgreSQL 16, Redis and Celery. Covered account recovery, two organizations, site isolation, pairing, inventory, viewer restrictions, all nine metrics and all five history ranges |
+| Connectivity | Uploaded 104 generated observations with a gap through the agent API. Confirmed a visible break. An additional failed ping sample arrived during browser offline mode. On reconnect, the same metric showed 105 samples and the status became Unreachable |
+| Accessibility | Seven axe scans using WCAG 2.0 and 2.1 A/AA tags found no violations on the tested views. Checked keyboard focus, Escape, reduced motion, data tables, light and dark themes and overflow at widths from 320 to 1440 pixels |
+| Regression | All 42 existing backend tests passed on disposable PostgreSQL. No service, migration, workflow or environment file changed |
+
+These results cover Linux Chromium with resized viewports and generated agent requests. Windows, other browser engines, physical mobile and SNMP devices, hosted Neon and assistive technology remain manual checks. Automated scans do not establish full WCAG conformance.
+
 ## Remaining milestones
 
 All rows below are pending. Each phase requires implementation, updated documentation, tests and a recorded result before the next phase starts.
 
 | Phase | Deliverable | Acceptance check |
 | --- | --- | --- |
-| 5 | Live dashboard | Charts recover after reconnect and missing readings stay visible as gaps |
 | 6 | Alerts and incidents | One outage and recovery produce one notification each |
 | 7 | Topology | Saved links and live node status survive refresh |
 | 8 | Anomaly detection | Compare against fixed rules on later labeled samples |

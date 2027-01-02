@@ -1,6 +1,6 @@
 # Feature inventory
 
-The API supports verified accounts and multiple organizations. Follow the [manual guide](ManualTesting.md) to test the current backend. Phase 4 adds history for host and device measurements. The dashboard is upcoming.
+The API supports verified accounts and multiple organizations. Follow the [manual guide](ManualTesting.md) to test the API and the [Phase 5 dashboard](ManualTesting.md#phase-5).
 
 | Action | Owner | Operator | Viewer |
 | --- | --- | --- | --- |
@@ -12,6 +12,14 @@ The API supports verified accounts and multiple organizations. Follow the [manua
 | Transfer ownership to another member | Yes | No | No |
 
 Each signed-in account can create an organization. Accepting a matching invitation adds one membership. Operators and viewers currently share read permissions. Incident response and export permissions arrive with those features.
+
+## Phase 5 dashboard
+
+- Register and verify by email, sign in, recover a password or end one or all sessions. The workspace switcher follows the signed-in account.
+- Create or join an organization. Owners can rename it, create sites, invite members, cancel invitations, change roles, remove members and transfer ownership.
+- Filter by site and agent. See heartbeat state, last contact, agent version, queued uploads and dropped batches. Owners can generate a pairing code or revoke an agent.
+- Compare CPU, memory, disk usage and reachable device count. Search device names or IPs, select a reachability state and open a device for latency, loss, replies and SNMP status. Owners can add, edit and archive devices.
+- Explore all nine metrics as charts or timestamped tables. Switch between light and dark themes. Live views refresh while visible, resynchronize on reconnect and leave missing readings blank. See [history ranges](API.md#dashboard-requests).
 
 ## Core features
 
@@ -28,7 +36,7 @@ Each signed-in account can create an organization. Accepting a matching invitati
 | History | Read raw data immediately. Query sample-weighted hourly, daily and weekly means by agent and device, including archived devices | Implemented, 4 |
 | Background processing | Celery processes pending batches in PostgreSQL. Retries and concurrent workers count each batch once | Implemented, 4 |
 | Retention | Expire processed readings after 30 days and summaries after 12 or 24 months by default | Implemented, 4 |
-| Dashboard | Filter devices, review details and show live and historical graphs on mobile and desktop with light and dark themes | Planned, 5 |
+| Dashboard | Filter devices, review details and show live and historical graphs on mobile and desktop with light and dark themes | Implemented, 5 |
 | Alerts | Set thresholds, send email and Discord messages, suppress repeats and report recovery | Planned, 6 |
 | Incidents | Record severity, acknowledge, investigate and close an incident on recovery | Planned, 6 |
 | CSV | Download filtered readings for spreadsheet analysis | Planned, 9 |
