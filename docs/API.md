@@ -66,3 +66,46 @@ Errors contain a detail field. Validation errors list field locations and error 
 | 422 | Invalid body, field, time zone or UUID |
 | 429 | Authentication request limit reached. Wait 60 seconds |
 | 503 | Database unavailable or invitation delivery failed |
+
+## Phase 3 · Monitoring
+
+Human endpoints use the Phase 2 JWT. In the paths below, **O** means `/api/v1/organizations/{organization_id}` and **A** means `O/agents/{agent_id}`. Replace each placeholder with its UUID.
+
+| Method and path | Permission | Request and result |
+| --- | --- | --- |
+| POST O/sites/{site_id}/pairings | Owner | `{"name":"Office PC"}` → 201 with agent_id, code and expires_at. A code lasts ten minutes and can be redeemed once |
+| GET O/agents | Member | 200 array of agent_id, site_id, name, state, last_seen, heartbeat and revision |
+| POST A/revoke | Owner | No body. 204 disables both pairing and existing credentials |
+| GET A/devices | Member | 200 array of active device records |
+| POST A/devices | Owner | `{"name":"Lab","address":"127.0.0.1","interface":null}` → 201 with device_id and submitted fields |
+| PUT A/devices/{device_id} | Owner | Same full input as create. 200 returns the replacement. Omit interface to turn off SNMP |
+| DELETE A/devices/{device_id} | Owner | 204 archives the device |
+| GET A/latest | Member | 200 with received_at and sample, or 404 before a first upload |
+
+An active device needs a unique name and address on its agent. Use an exact RFC 1918 IPv4 address or 127.0.0.1. The interface is the positive SNMP ifIndex. The 65th active device, duplicate names or duplicate addresses return 409. Other organizations receive 404. Non-owner members cannot write.
+
+### Agent protocol
+
+The CLI handles these calls. Do not use a user JWT here. POST /api/v1/agent/enroll takes `{"code":"one-time-code"}` without authorization and returns 201 with agent_id and token. Invalid or consumed codes return 400. Send this token as a bearer credential only to the paired API. Missing or revoked credentials return 401.
+
+- GET /api/v1/agent/config returns revision and devices.
+- POST /api/v1/agent/heartbeat accepts version, revision, queued, dropped, last_poll, last_upload and optional clock_offset_s. Times are ISO 8601 or null before the first cycle. It returns server_time and revision. Agent states are pending, expired, paired, online, silent and revoked.
+- POST /api/v1/agent/batches accepts one observation and up to 64 distinct device checks. The example below uses illustrative IDs and time. Use the current time and assigned IDs.
+
+```json
+{
+  "batch_id": "1c1670de-677f-4cf6-a67b-a69d16ed937f",
+  "observed_at": "2027-01-02T08:00:00Z",
+  "revision": 2,
+  "host": {"cpu_pct": 12, "memory_pct": 45, "disk_pct": 35},
+  "checks": [{
+    "device_id": "123e4567-e89b-12d3-a456-426614174000",
+    "address": "127.0.0.1",
+    "sent": 3, "replies": 2, "latency_ms": 12, "loss_pct": 33.33
+  }]
+}
+```
+
+A new batch returns 201 with `{"stored":true}`. An identical retry returns 200. Conflicting reuse returns 409. Invalid measurements, duplicate devices, unassigned devices, future revisions or times outside the previous 25 hours and next five minutes return 422. An older revision may be replayed after a device edit. The timestamp remains the original observation time.
+
+A successful probe sends three messages. No replies means loss_pct is 100 and latency_ms is null. A blocked or unavailable check has sent and replies equal to zero, null measurements and an error of not_allowed or icmp_unavailable. SNMP fields include interface, snmp (baseline, ok or unavailable), in_bps and out_bps. Rates appear only on valid intervals.

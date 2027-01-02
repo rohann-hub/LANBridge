@@ -38,6 +38,28 @@ A membership is keyed by organization and user. Permissions come from current da
 
 Public account emails run in a process-local background task. An interrupted process may lose the task. Request a new code if necessary. Invitation delivery runs within the owner request. Failed sends roll back the ticket. Move delivery to durable workers before scaling. Per-process limits will need shared storage across replicas.
 
+## Phase 3 agent and storage
+
+```mermaid
+flowchart TD
+  Owner[Site owner] -->|JWT and site ID| API[FastAPI]
+  Local[Local allowlist] --> Collector[Python agent]
+  Collector <-->|Echo and SNMPv3 GET| Devices[Approved devices]
+  Collector <-->|Identity and queue| Store[(SQLite)]
+  Collector -->|Outbound heartbeat and batches| API
+  API -->|Scoped configuration| Collector
+  API -->|SQLAlchemy| PG[(PostgreSQL)]
+  Member[Site member] -->|Latest sample| API
+```
+
+The owner uses a user JWT to create a pending agent at a site. The CLI exchanges its one-time code for a separate random bearer secret. Only credential digests are stored in PostgreSQL. Membership checks scope human requests through the organization and site. Agent requests derive scope from the credential. Row locks serialize credential redemption, revocation and batch retries for a single agent.
+
+The Python wheel uses HTTPX, psutil, icmplib, PySNMP and SQLite. Configuration changes increment a revision. The agent requests the new list on its next heartbeat. It accepts no scripts, subnet ranges or remote shell commands. The local file holds the independent address list and optional per-address SNMP credentials.
+
+Revision 0003 adds agents, devices and agent_batches. The latter uses (agent_id, batch_id) as the primary key and an observation-time index. JSONB holds a validated snapshot. Old samples retain their recorded address and revision after edits. Latest reads use observation time rather than upload order. Archiving stops future checks after the next configuration sync.
+
+Use the [Neon instructions](Setup.md#neon-postgresql) for a hosted development database. The agent never connects to PostgreSQL. It only needs the API URL. Remote URLs must use HTTPS. Plain HTTP is permitted only on 127.0.0.1.
+
 ## Planned application
 
 ```mermaid

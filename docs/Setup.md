@@ -56,7 +56,7 @@ python -m venv .venv
 Activate with `.venv\Scripts\Activate.ps1` in PowerShell or `source .venv/bin/activate` in Bash. Then run the following commands in backend.
 
 ```sh
-python -m pip install -r dev.txt
+python -m pip install -r dev.txt ../agent
 alembic upgrade head
 alembic check
 uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
@@ -84,3 +84,28 @@ uv pip compile dev.in -c requirements.txt -o dev.txt --no-header --no-annotate
 ## Deployment boundary
 
 The Compose stack is for local evaluation. For a private staging host, keep the loopback binding and access it through an authenticated tunnel. Verify migrations, readiness and logs on each release. If migration fails, keep traffic off the new version and investigate before retrying. Restore the previous compatible image and database backup if needed. Public launch still requires TLS, backups, shared rate limits and the remaining operational milestones.
+
+## Phase 3 installation
+
+Keep the existing .env and authentication settings. Run `alembic upgrade head` and `alembic check` from backend before starting the API. With Compose, rebuild the stack. The local agent runs separately on the computer being monitored. Its secrets stay off the API server.
+
+Install Python 3.12 and run `python -m pip install ./agent` from the repository root in an activated environment. To run the complete pytest suite also install the agent in the backend test environment. Alternatively, download the lanbridge-agent artifact from a successful Foundation run, extract it, verify its SHA256SUMS from that directory and install the .whl with pip. The [Windows walkthrough](ManualTesting.md#phase-3) uses the source install.
+
+Use a private directory for agent.toml and agent.sqlite3. Restrict them to the service account. The database contains the bearer credential and cached data. Neither file is encrypted by the application. Keep one state directory per agent and configure it for a single API origin. Check write access, local clock, available disk space and reachability of /health/ready before pairing. The first run also checks whether local ICMP sockets work.
+
+### Optional Linux service
+
+Install the wheel in a virtual environment at /opt/lanbridge. Use a dedicated unprivileged lanbridge account. Create /var/lib/lanbridge owned by that account with mode 0700. Copy agent/example.toml there as agent.toml with mode 0600. Edit the API URL and exact allowed addresses. Use a host that permits unprivileged ICMP echo for the service group.
+
+From the repository root, after creating the pairing code, run the following on a systemd host.
+
+```sh
+sudo -u lanbridge /opt/lanbridge/bin/lanbridge-agent pair --config /var/lib/lanbridge/agent.toml
+sudo -u lanbridge /opt/lanbridge/bin/lanbridge-agent once --config /var/lib/lanbridge/agent.toml
+sudo install -m 0644 agent/lanbridge-agent.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now lanbridge-agent
+sudo systemctl status lanbridge-agent
+```
+
+For removal, stop and disable the service, revoke the agent in the API, remove the service unit and reload systemd. Uninstall the package with `python -m pip uninstall lanbridge-agent` in its environment. Remove the private configuration and SQLite file separately when their data is no longer needed.

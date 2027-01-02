@@ -1,0 +1,18 @@
+[Unit]
+Description=LANBridge monitoring agent
+After=network-online.target
+
+[Service]
+User=lanbridge
+StateDirectory=lanbridge
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/lanbridge
+ExecStart=/opt/lanbridge/bin/lanbridge-agent run
+Restart=on-abnormal
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
