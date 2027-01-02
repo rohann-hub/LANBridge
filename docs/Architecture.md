@@ -12,10 +12,13 @@ flowchart TD
   ORM --> DB[(PostgreSQL 16)]
   Job[Alembic startup job] -->|Upgrade schema| DB
   Job -. Successful exit permits startup .-> API
+  Beat[Celery Beat] -->|Periodic tasks| Redis[(Private Redis)]
+  Redis --> Worker[Celery worker]
+  Worker <-->|Claim batches and save summaries| DB
   DB --> Volume[Persistent pgdata volume]
 ```
 
-Compose starts PostgreSQL first and waits for its TCP health check. The migration job uses the same Python code as the API. It runs once per startup before the web service accepts requests. Database traffic stays inside the Compose network. Only the API is exposed on host loopback.
+Compose starts PostgreSQL first and waits for its TCP health check. The migration job uses the same Python code as the API. It runs once per startup before the web service accepts requests. Database traffic stays inside the Compose network. Only the API is exposed on host loopback. The worker waits for Redis and the migration. Beat only needs Redis. The web service can accept uploads without the broker.
 
 Pydantic Settings reads connection fields. SQLAlchemy constructs the URL from separate fields so punctuation in passwords is preserved. Each application instance owns a connection pool and releases it on shutdown. Readiness checks every mapped table without retrieving rows. Native Neon connections use certificate verification and channel binding. Alembic can connect directly while the API uses a pooled host.
 
@@ -60,6 +63,35 @@ Revision 0003 adds agents, devices and agent_batches. The latter uses (agent_id,
 
 Use the [Neon instructions](Setup.md#neon-postgresql) for a hosted development database. The agent never connects to PostgreSQL. It only needs the API URL. Remote URLs must use HTTPS. Plain HTTP is permitted only on 127.0.0.1.
 
+## Phase 4 metric history
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant API
+  participant DB as PostgreSQL
+  participant Queue as Redis and Beat
+  participant Worker as Celery
+  Agent->>API: Upload batch
+  API->>DB: Insert unique batch with processed false
+  DB-->>API: Commit
+  API-->>Agent: 201 or 200 for an identical retry
+  Queue->>Worker: Process pending work
+  Worker->>DB: Lock up to 100 available batches
+  alt Successful transaction
+    Worker->>DB: Add hourly and daily totals and mark processed
+  else Worker or database failure
+    DB->>DB: Roll back both changes
+  end
+  API->>DB: Read raw samples or grouped totals for a member
+```
+
+The FastAPI process has no Redis dependency at request time. PostgreSQL is the durable queue. Revision 0004 marks existing and new rows pending by default. A partial index on received_at finds that work. Workers skip locked rows, update summary keys in consistent order and commit totals and processing flags in the same transaction. A retry after commit finds no pending row. This reuses the Phase 3 batch identity and requires no agent upgrade.
+
+The summary primary key contains agent ID, source (host or device UUID), metric, period and UTC bucket start. Each row stores a numeric total and valid sample count. Summing both before division weights unequal days correctly. Late uploads change their original buckets. A device stays one series across configuration edits. Raw payloads retain the original address and revision.
+
+Raw reads use the existing agent and observation index. Additional time indexes bound expiry scans. The normal schema works on Neon without extensions. The optional TimescaleDB script partitions only summaries by bucket. Raw batch uniqueness remains independent of time. See [setup](Setup.md#phase-4-services) for operations and limits.
+
 ## Planned application
 
 ```mermaid
@@ -70,7 +102,7 @@ flowchart TD
   Web[React dashboard] <-->|HTTPS and WebSockets| Gateway
   Gateway <--> API[FastAPI]
   API <--> DB[(PostgreSQL and TimescaleDB)]
-  API <--> Queue[Redis]
+  Beat[Celery Beat] --> Queue[Redis]
   Queue <--> Jobs[Celery workers]
   Jobs <--> DB
   Jobs --> Alerts[Email and Discord]

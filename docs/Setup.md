@@ -109,3 +109,35 @@ sudo systemctl status lanbridge-agent
 ```
 
 For removal, stop and disable the service, revoke the agent in the API, remove the service unit and reload systemd. Uninstall the package with `python -m pip uninstall lanbridge-agent` in its environment. Remove the private configuration and SQLite file separately when their data is no longer needed.
+
+## Phase 4 services
+
+Back up data first. Keep the existing agent directory, credentials and root .env. Upgrade the Python environment with `python -m pip install -r dev.txt ../agent` for development or `python -m pip install -r requirements.txt` on the server. Apply `alembic upgrade head` and run `alembic check` from backend. Migration 0004 creates indexes on existing batches. Schedule a maintenance window for large installations. It leaves the agent protocol unchanged.
+
+**Compose** starts Redis, a worker and one Beat scheduler in addition to the existing services. Use Option A with a local database. Check `docker compose logs worker beat` for successful tasks. Neither Redis nor PostgreSQL has a published port. Compose uses its internal broker. Do not put live Neon credentials into this local stack.
+
+**Native API with Neon or PostgreSQL** uses Option B. The worker uses the same database environment and connection settings as the API. The scheduler needs only Redis. Start a private Redis broker and run each of these commands in a separate activated terminal from backend.
+
+```sh
+celery -A app.worker worker --loglevel=INFO --concurrency=2 --without-mingle --without-gossip
+celery -A app.worker beat --loglevel=INFO
+```
+
+Use Linux for deployment. For local Windows instructions see the [PowerShell guide](ManualTesting.md#phase-4). The Beat process needs a writable directory for its local schedule file. Run exactly one scheduler per deployment. Supervise the processes and restart them after configuration changes.
+
+| Root .env variable | Default | Effect |
+| --- | --- | --- |
+| LANBRIDGE_REDIS_URL | redis://127.0.0.1:6379/0 | Native worker and Beat broker |
+| LANBRIDGE_RAW_DAYS | 30 | Processed raw readings, 2 to 3650 days |
+| LANBRIDGE_HOURLY_MONTHS | 12 | Hourly totals, 1 to 120 calendar months |
+| LANBRIDGE_DAILY_MONTHS | 24 | Daily and weekly history, 1 to 120 calendar months |
+
+Lowering a retention value can delete older data on the next sweep. Keep backups and check the settings before starting the worker. The raw minimum exceeds the permitted replay window. Frequent scheduled database queries can keep a hosted compute instance active. Monitor cost and aggregate storage.
+
+Use a dedicated Redis instance per deployment. Only trusted schedulers and workers should have access. For a remote broker require authentication, private networking and certificate verification using a `rediss://` URL with `ssl_cert_reqs=required`. Never expose port 6379 publicly. The queue accepts JSON tasks only. Keep credentials out of logs and source control. The worker needs no JWT signing key. Limit its database role to reading and marking batches, maintaining summaries and deleting expired rows.
+
+### Optional TimescaleDB
+
+Skip this on Neon. Plain PostgreSQL is the default. On a self-managed TimescaleDB host, have an administrator enable the extension in the target database. Stop workers, back up data and apply 0004. From backend run `psql -v ON_ERROR_STOP=1 -f timescale.sql` with the direct database selected via the standard PostgreSQL environment or service file. The script converts metric_rollups to seven-day chunks and can move existing rows, which takes locks. Confirm the table appears in `timescaledb_information.hypertables`, then restart workers. Do not add a second retention policy.
+
+On a disposable TimescaleDB test server only, run `LANBRIDGE_TEST_TIMESCALE=1 python -m pytest tests/test_metrics.py -q` in Bash. The normal PostgreSQL suite requires no extension or running Redis. CI also exercises broker recovery with a real Compose worker.

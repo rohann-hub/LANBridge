@@ -4,7 +4,7 @@
 
 **Status: complete. Local tests and GitHub Actions passed.**
 
-The repository starts on main. The review branch is devX/branch. The six documents in this folder track the current implementation separately from the roadmap.
+The repository starts on main. The review branch is devX/branch. The documents in this folder track the current implementation separately from the roadmap.
 
 | Task | Implementation | Evidence |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The [manual checklist](ManualTesting.md) covers Swagger and Windows. Neon connec
 
 ## Phase 3 — Monitoring agent
 
-**Status: complete.** [PR #3](https://github.com/rohann-hub/LANBridge/pull/3) is ready for manual review.
+**Status: complete.** [PR #3](https://github.com/rohann-hub/LANBridge/pull/3) was merged by the maintainer.
 
 [GitHub Actions](https://github.com/rohann-hub/LANBridge/actions/runs/53239791372) passed the Compose build, migration, health checks, real loopback ICMP check (three replies and zero loss) and all 35 tests. The first runner denied ping sockets. The successful run used an isolated loopback network with ping permission for the test group and an unprivileged agent. The run published the [agent wheel and SHA256SUMS](https://github.com/rohann-hub/LANBridge/actions/runs/53239791372/artifacts/18441349922).
 
@@ -54,7 +54,26 @@ The incoming Phase 2 commit included the Neon certificate bundle fix. All 21 exi
 
 Local evidence: **35 tests passed** against disposable PostgreSQL 16.2 with Python 3.12. Ruff and actionlint passed. The local sandbox denied ICMP sockets, so the agent reported collection unavailability. No hosted Neon account, physical SNMP device, Windows host or running systemd service was used.
 
-Raw upload receipts enable reliable replay for this phase. Time-series processing, automated server-side retention and historical APIs remain in Phase 4. Alerting remains in Phase 6.
+Raw upload receipts enable reliable replay for this phase. Phase 4 builds time-series processing, retention and historical queries on these receipts. Alerting remains in Phase 6.
+
+## Phase 4 — Metric storage and processing
+
+**Status: complete.** [GitHub Actions](https://github.com/rohann-hub/LANBridge/actions/runs/53255629912) passed the Compose build and migration, health probes, agent packaging, loopback ICMP, all 41 PostgreSQL tests, Redis restart recovery and the six Phase 4 tests on a separate TimescaleDB instance.
+
+The Phase 3 baseline passed all 35 tests before changes. See [manual checks](ManualTesting.md#phase-4) and [setup](Setup.md#phase-4-services). The agent and upload protocol stay at 0.3.0. The API moves to 0.4.0.
+
+| Milestone | Implementation and evidence |
+| --- | --- |
+| Durable processing | Migration 0004 marks existing and new batches pending. A rollback, duplicate uploads, conflicting reuse, concurrent workers and an upgrade from 0003 were tested |
+| History | Member-only raw, hourly, daily and weekly queries. Tested delayed uploads, UTC offsets, exclusive ends, unequal daily counts, missing readings, zero bandwidth, archived devices and invalid ranges |
+| Isolation | Verified viewer access, rejected agent credentials, unrelated logins, wrong organizations and foreign device IDs |
+| Cleanup | Automated expiry of processed raw data, hourly and daily totals. Tests preserve unprocessed batches and verify distinct retention windows |
+| Recovery | Live Uvicorn, CLI, Redis 6.2.14, Celery and Beat in a disposable environment. Uploaded twice without a broker, recovered two samples, stopped Redis and uploaded a third, then recovered exactly three. Repeated with solo and two-process workers. Disabled unused gossip and mingle after a reconnect warning |
+| Performance | Three concurrent consumers processed 5,001 synthetic observations with exact counts. A separate local run processed 1,000 batches of 64 checks across ten agents in 3.29 seconds, verifying 387,000 hourly metric contributions. EXPLAIN selected the pending index. These are local observations, not a capacity guarantee |
+
+Local result on Python 3.12 and PostgreSQL 16.2: **41 passed**. Ruff lint, formatting, actionlint, clean runtime dependency check, Alembic upgrade, downgrade and schema drift checks passed. The normal migration uses no extensions. Neon connection settings were tested without accessing a hosted Neon database. Windows and hosted Neon remain manual environment checks.
+
+**Swagger follow-up.** The history parameter now exposes one enum for all nine metrics. The previous split schema hid device options in Swagger UI. The new schema test failed before the fix. All 42 tests and Ruff passed after it. All nine options were selected successfully in Chromium with Swagger UI 5.36.0.
 
 ## Remaining milestones
 
@@ -62,7 +81,6 @@ All rows below are pending. Each phase requires implementation, updated document
 
 | Phase | Deliverable | Acceptance check |
 | --- | --- | --- |
-| 4 | Metric storage and processing | Repeated batches store once and history matches timestamps |
 | 5 | Live dashboard | Charts recover after reconnect and missing readings stay visible as gaps |
 | 6 | Alerts and incidents | One outage and recovery produce one notification each |
 | 7 | Topology | Saved links and live node status survive refresh |

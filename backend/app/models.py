@@ -1,7 +1,9 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -143,7 +145,11 @@ class Device(Base):
 
 class Batch(Base):
     __tablename__ = "agent_batches"
-    __table_args__ = (Index("agent_observation", "agent_id", "observed_at"),)
+    __table_args__ = (
+        Index("agent_observation", "agent_id", "observed_at"),
+        Index("batch_expiry", "observed_at"),
+        Index("batch_pending", "received_at", postgresql_where=text("NOT processed")),
+    )
 
     agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
     batch_id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -152,3 +158,17 @@ class Batch(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     payload: Mapped[dict] = mapped_column(JSONB)
+    processed: Mapped[bool] = mapped_column(server_default=text("false"))
+
+
+class Rollup(Base):
+    __tablename__ = "metric_rollups"
+    __table_args__ = (Index("rollup_expiry", "period", "bucket"),)
+
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"), primary_key=True)
+    source: Mapped[str] = mapped_column(primary_key=True)
+    metric: Mapped[str] = mapped_column(primary_key=True)
+    period: Mapped[str] = mapped_column(primary_key=True)
+    bucket: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    total: Mapped[Decimal]
+    samples: Mapped[int] = mapped_column(BigInteger)

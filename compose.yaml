@@ -47,5 +47,37 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    build: ./backend
+    command: ["celery", "-A", "app.worker", "worker", "--loglevel=INFO", "--concurrency=2", "--without-mingle", "--without-gossip"]
+    environment:
+      <<: *database
+      LANBRIDGE_REDIS_URL: redis://redis:6379/0
+      LANBRIDGE_RAW_DAYS: ${LANBRIDGE_RAW_DAYS:-30}
+      LANBRIDGE_HOURLY_MONTHS: ${LANBRIDGE_HOURLY_MONTHS:-12}
+      LANBRIDGE_DAILY_MONTHS: ${LANBRIDGE_DAILY_MONTHS:-24}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  beat:
+    build: ./backend
+    command: ["celery", "-A", "app.worker", "beat", "--loglevel=INFO", "--schedule=/tmp/lanbridge-beat"]
+    environment:
+      LANBRIDGE_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   pgdata:
